@@ -1,0 +1,106 @@
+{
+  "name": "Daily Summary & Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": [
+          {
+            "hour": 19,
+            "minute": 0,
+            "second": 0
+          }
+        ],
+        "timezone": "Africa/Lagos"
+      },
+      "id": 1,
+      "name": "Daily Summary Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "sheetName": "AgentResponses",
+        "spreadsheetId": "YOUR_SPREADSHEET_ID",
+        "authentication": "oAuth2"
+      },
+      "id": 2,
+      "name": "Get Today's Responses",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        450,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Filter responses from the last 24 hours and compose summary\nconst now = new Date();\nconst oneDayAgo = now.getTime() - 24 * 60 * 60 * 1000;\nconst rows = items;\nconst recent = rows.filter(item => {\n  const createdAt = new Date(item.json._timestamp || item.json.timestamp || now);\n  return createdAt.getTime() >= oneDayAgo && item.json.fit === true;\n});\nlet summary = 'Distress Deals Summary (last 24h):\n';\nrecent.forEach((item, idx) => {\n  summary += `\n${idx + 1}. Seller: ${item.json.from}, Price: ${item.json.askingPrice}, Market: ${item.json.marketPrice}, Discount: ${item.json.discount.toFixed(2)}%, Urgent: ${item.json.urgent}`;\n});\nif (!recent.length) summary += '\nNo qualified deals found in the past 24 hours.';\nreturn [{ json: { summary } }];"
+      },
+      "id": 3,
+      "name": "Compose Summary",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        650,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-email@example.com",
+        "toEmail": "passifirm@example.com",
+        "subject": "Daily Distress Deals Summary",
+        "text": "={{$json.summary}}"
+      },
+      "id": 4,
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        850,
+        150
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Summary Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Today's Responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Today's Responses": {
+      "main": [
+        [
+          {
+            "node": "Compose Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false
+}
